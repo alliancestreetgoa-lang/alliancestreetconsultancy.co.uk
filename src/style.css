@@ -39,6 +39,9 @@ output{font-variant-numeric:tabular-nums}
 /* ---------- film ---------- */
 .film{position:relative;height:540vh}
 .film__stage{position:sticky;top:0;height:100vh;height:100svh;overflow:hidden;background:#aeb0b2;perspective:1000px}
+/* Full height with a phone's address bar hidden, so the picture never changes size mid-scroll. --bar is the bar's height. */
+.film__stage{--bar:0px}
+@supports (height:100lvh){.film__stage{height:100lvh;--bar:calc(100lvh - 100svh)}}
 .film__poster,.film__canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .split{--gap:max(14vw,25svh);--fs:calc((48vw - var(--gap))/3.5);position:absolute;inset:0;pointer-events:none;font-family:var(--display);letter-spacing:-.05em;line-height:.86}
 .split b{position:absolute;font-weight:400;font-size:var(--fs);white-space:nowrap;will-change:transform}
@@ -56,7 +59,7 @@ output{font-variant-numeric:tabular-nums}
 .slip{position:absolute;left:50%;top:50%;width:270px;margin:-60px 0 0 -135px;background:var(--paper);padding:16px 20px 14px;box-shadow:var(--shadow);opacity:0;will-change:transform}
 .slip span{display:block;font:400 16px/1.3 var(--type)}
 .slip strong{display:block;font:400 44px/1.05 var(--display);letter-spacing:-.04em;color:var(--red);margin-top:6px}
-.gains{list-style:none;padding:0;position:absolute;inset:auto 0 7svh;display:grid;grid-template-columns:repeat(2,1fr);gap:10px;padding-inline:20px;max-width:1440px;margin-inline:auto}
+.gains{list-style:none;padding:0;position:absolute;inset:auto 0 calc(7svh + var(--bar));display:grid;grid-template-columns:repeat(2,1fr);gap:10px;padding-inline:20px;max-width:1440px;margin-inline:auto}
 .gains li{background:var(--paper);padding:14px 16px;box-shadow:var(--shadow);will-change:transform}
 .gains span,.gains em{display:block;font:400 14px/1.35 var(--type)}
 .gains em{color:var(--muted);margin-top:4px}
@@ -65,8 +68,8 @@ output{font-variant-numeric:tabular-nums}
 .card{background:var(--paper);padding:24px;box-shadow:var(--shadow);max-width:430px}
 .card__lead{font:800 24px/1.16 var(--head);letter-spacing:-.02em;margin-bottom:10px;text-wrap:balance}
 .card p:not(.card__lead){color:#3d3d3d;font-size:16px;line-height:1.55;margin-bottom:18px}
-.card--intro{position:absolute;left:20px;right:20px;bottom:34px}
-.cue{position:absolute;right:40px;bottom:46px;font:400 16px/1 var(--type);background:var(--paper);padding:10px 14px;display:none}
+.card--intro{position:absolute;left:20px;right:20px;bottom:calc(34px + var(--bar))}
+.cue{position:absolute;right:40px;bottom:calc(46px + var(--bar));font:400 16px/1 var(--type);background:var(--paper);padding:10px 14px;display:none}
 .film__bar{position:absolute;inset:auto 0 0;height:5px;background:rgba(255,255,255,.35)}
 .film__bar i{display:block;height:100%;background:var(--red);transform-origin:0 50%;transform:scaleX(0)}
 
@@ -204,50 +207,94 @@ details p{padding:0 44px 24px 0;color:#3d3d3d;max-width:68ch}
 .foot a{text-underline-offset:4px;text-decoration-color:rgba(255,255,255,.4)}
 .foot__legal{color:rgba(255,255,255,.66);font-size:14px;max-width:90ch;grid-column:1/-1}
 
+/* Reading sections follow the width of the screen. */
 @media (min-width:900px){
   .wrap{padding-inline:40px}
-  .top{padding-inline:40px}.top nav{display:flex}.brand{font-size:22px}
-  .card--intro{left:40px;right:auto;bottom:40px}
+  .top{padding-inline:40px}.brand{font-size:22px}
+  .slip{width:330px;margin-left:-165px}.slip strong{font-size:60px}
+  .follows__track{padding-inline:40px}
+  .row{grid-template-columns:1.25fr 1fr;align-items:center;padding:40px 0}
+  .quotes{grid-template-columns:repeat(3,1fr);gap:48px}.facts{grid-template-columns:repeat(3,1fr)}
+  .faq__in{grid-template-columns:1fr 1.5fr;gap:80px}
+  .foot__in{grid-template-columns:1.2fr 1fr 1.3fr 1fr 1fr}
+}
+@media (max-width:899px){.slip{width:220px;margin-left:-110px}.slip strong{font-size:36px}}
+@media (min-width:600px) and (max-width:899px){.facts{grid-template-columns:repeat(3,1fr)}.foot__in{grid-template-columns:1fr 1fr}.cards{grid-template-columns:1fr 1fr}}
+@media (min-width:1000px){.top nav{display:flex}}
+.brand span,.top nav a{white-space:nowrap}
+@media (max-width:480px){.brand span{white-space:normal}}
+@media (min-width:900px) and (max-width:1100px){.top nav{gap:18px}.top nav a{font-size:14px}.quotes{gap:32px}.foot__in{grid-template-columns:repeat(3,1fr)}}
+/* Full-screen scenes follow the shape of the screen: wide (laptops, phones held sideways) or tall (phones, upright tablets). film.ts uses the same rule. */
+@media (min-aspect-ratio:1001/1000),(min-width:900px) and (min-aspect-ratio:801/1000){
+  .card--intro{left:40px;right:auto;bottom:calc(40px + var(--bar))}
   .cue{display:block}
   .gains{grid-template-columns:repeat(4,1fr);padding-inline:40px;gap:16px}
   .gains li{padding:20px 22px}
-  .slip{width:330px;margin-left:-165px}.slip strong{font-size:60px}
   .pound__stage{grid-template-columns:1.05fr 1fr;align-items:center;column-gap:60px}
   .pound__note{grid-column:1/-1;max-width:80ch}
   .coins{justify-self:end}
-  .follows__track{padding-inline:40px}
-  .row{grid-template-columns:1.25fr 1fr;align-items:center;padding:40px 0}
   .stops{margin-bottom:10px}
-  .quotes{grid-template-columns:repeat(3,1fr);gap:48px}.facts{grid-template-columns:repeat(3,1fr)}
-  .faq__in{grid-template-columns:1fr 1.5fr;gap:80px}
   .card--knock{margin:0 0 40px 40px}
-  .foot__in{grid-template-columns:1.2fr 1fr 1.3fr 1fr 1fr}
 }
 /* On a phone the door is wider than the space beside it, so the words stack above it. */
-@media (max-width:899px){
-  .split--open b,.split--knock b{font-size:21vw}
+@media (max-aspect-ratio:4/5),(max-width:899px) and (max-aspect-ratio:1/1){
+  .split{--w:min(21vw,17svh)}
+  .split--open b,.split--knock b{font-size:var(--w)}
   .split--open .l,.split--knock .l{left:16px;right:auto;top:76px}
-  .split--open .r,.split--knock .r{left:auto;right:16px;top:calc(76px + 18vw)}
-  .split--knock .l,.split--knock .r{font-size:19vw}
-  .split--same b{font-size:15vw}
-  .split--same .l{top:88px;left:16px}.split--same .r{top:auto;bottom:70px;right:16px}
-  .split--set b{font-size:15.5vw}
-  .split--set .l{top:84px;left:16px;right:auto}.split--set .r{top:calc(84px + 14vw);left:auto;right:16px}
-  /* Full height with the address bar hidden, so the picture never changes size mid-scroll. --bar is the bar's height. */
-  .film__stage{background:#aeb2b1;--bar:0px}
-  @supports (height:100lvh){.film__stage{height:100lvh;--bar:calc(100lvh - 100svh)}}
-  .card--intro{bottom:calc(34px + var(--bar))}.gains{bottom:calc(7svh + var(--bar))}.split--same .r{bottom:calc(70px + var(--bar))!important}
+  .split--open .r,.split--knock .r{left:auto;right:16px;top:calc(76px + var(--w)*.86)}
+  .split--knock .l,.split--knock .r{font-size:calc(var(--w)*.9)}
+  .split--same b{font-size:min(15vw,12svh)}
+  .split--same .l{top:88px;left:16px}.split--same .r{top:auto;right:16px}
+  .split--set b{font-size:min(15.5vw,13svh)}
+  .split--set .l{top:84px;left:16px;right:auto}.split--set .r{top:calc(84px + min(14vw,11.8svh));left:auto;right:16px}
+  .film__stage{background:#aeb2b1}.split--same .r{bottom:calc(70px + var(--bar))}
   .route__world{right:auto;width:calc(100svh*1440/860);will-change:transform}
   .film__poster{top:auto;bottom:0;height:73%;object-position:50% 100%;-webkit-mask-image:linear-gradient(transparent,#000 7%);mask-image:linear-gradient(transparent,#000 7%)}
-  .slip{width:220px;margin-left:-110px}.slip strong{font-size:36px}
-  .pound__stage{padding-bottom:18px}
   .coins__grid{width:min(calc(100vw - 40px),36svh)}
-  .pound__stage{padding-top:72px;gap:14px}.pound .big br{display:none}.pound .big{font-size:min(10vw,42px)}
+  .pound__stage{padding-block:72px 18px;gap:14px}.pound .big br{display:none}.pound .big{font-size:min(10vw,42px)}
   .pound__note{font-size:12.5px;line-height:1.35}
   .route .big{align-self:flex-start;text-align:left}
   .knock{background:#b2b4b5}
   .knock>img{top:auto;bottom:0;height:77%;object-position:50% 100%;-webkit-mask-image:linear-gradient(transparent,#000 9%);mask-image:linear-gradient(transparent,#000 9%)}
   .card--intro{padding:20px}.card__lead{font-size:21px}
+}
+/* Upright tablets have room for bigger words and coins. */
+@media (max-aspect-ratio:4/5) and (min-width:600px){
+  .pound__stage{padding-inline:40px;gap:24px}.pound .big{font-size:9vw}.beats{min-height:130px}.beats li{max-width:600px}
+  .coins__grid{width:min(calc(100vw - 80px),46svh)}.pound__note{font-size:14px}
+  .card--intro{left:40px;right:auto;padding:28px}.card__lead{font-size:26px}.gains{padding-inline:40px}.gains li{padding:20px 22px}
+  .card--knock{margin-left:40px}
+}
+/* The smallest phones. */
+@media (max-width:359px){.brand{font-size:15px;gap:7px}.brand img{width:26px}.top{padding-inline:14px;gap:10px}.top .pill{padding-left:13px;gap:9px;font-size:13px}.gains li{padding:10px 12px}.gains span,.gains em{font-size:12.5px}.bar p{font-size:14px;gap:10px}.bar output{font-size:19px}.card--knock{margin-top:46svh}.tag h3{font-size:42px}}
+@media (max-aspect-ratio:4/5) and (max-height:620px){
+  .pound__stage{padding-block:66px 10px;gap:8px}.pound .big{font-size:30px}.beats{margin-top:8px;min-height:126px}.beats .lead{font-size:17px}.beats p+p{font-size:14.5px;line-height:1.45;margin-top:4px}
+  .coins__grid{width:29svh}.coins__sum{margin-top:8px}.coins__sum output{font-size:32px}.pound__note{font-size:11.5px;line-height:1.3}
+  .gains{bottom:calc(3svh + var(--bar))}
+}
+/* Phones held sideways, and very short windows. */
+@media (min-aspect-ratio:1001/1000) and (max-height:520px){
+  .top{padding-block:5px}
+  .card--intro{left:20px;bottom:calc(16px + var(--bar));padding:14px 16px;max-width:300px}.card__lead{font-size:18px}.card--intro p,.cue{display:none}
+  .split--open b,.split--knock b{top:24%}.split--same b{font-size:min(5.4vw,48px)}.split--set b{font-size:min(7.4vw,60px);top:19%}
+  .slip{width:176px;margin:-44px 0 0 -88px;padding:10px 14px}.slip span{font-size:13px}.slip strong{font-size:28px;margin-top:2px}
+  .gains{padding-inline:20px;gap:8px;bottom:calc(14px + var(--bar))}.gains li{padding:10px 12px}.gains span,.gains em{font-size:12px;line-height:1.25}
+  .pound__stage{padding-block:54px 10px;gap:8px;column-gap:30px}.pound .big{font-size:32px}.pound .big br{display:none}.beats{margin-top:10px;min-height:140px}.beats .lead{font-size:18px}.beats p+p{font-size:15px;line-height:1.45}
+  .coins__grid{width:47svh}.coins__sum{margin-top:8px}.coins__sum output{font-size:32px}.pound__note{font-size:11.5px;line-height:1.35;max-width:none}
+  .short,.calc,.structures,.proof,.faq,.more{padding-block:76px 64px}
+  .follows__track{padding-block:60px 14px;gap:24px}.follows__head .big{font-size:48px}.follows__head .lead{margin-top:14px;font-size:18px}.follows__head{width:min(76vw,520px)}
+  .tag{width:300px;min-height:min(300px,76svh);padding:56px 20px 14px}.tag::before{top:16px;width:22px;height:22px;margin-left:-11px;box-shadow:0 0 0 5px #fff3d2}.tag h3{font-size:34px}.tag__t{font-size:17px;margin:8px 0 6px}.tag p:last-child{font-size:15px;line-height:1.4}
+  .follows__end .mid{font-size:28px}.follows__end p+p{margin:10px 0 16px}
+  .route__text{padding-block:62px 14px}.route .big{font-size:38px}.stops{min-height:0;height:130px;width:360px;margin:0}.stops li{padding:12px 16px}.stops h3{font-size:19px;margin-bottom:4px}.stops p{font-size:14.5px;line-height:1.4}
+  .card--knock{margin:0 0 16px 20px;padding:14px 16px}.card--knock p:not(.card__lead){font-size:14px;line-height:1.4;margin-bottom:10px}
+}
+/* Very large monitors. */
+@media (min-width:2200px) and (min-height:1100px){
+  body{font-size:21px}.wrap,.gains{max-width:1840px}.note,.pound__note{font-size:17px}.top nav a,.pill,.top .pill{font-size:18px}.lead{font-size:32px}.mid{font-size:72px}
+  .card{max-width:560px;padding:34px}.card__lead{font-size:32px}.card p:not(.card__lead){font-size:20px}.gains span,.gains em{font-size:18px}.slip{width:420px;margin-left:-210px}.slip span{font-size:20px}.slip strong{font-size:76px}
+  .coins__grid{width:min(56svh,780px)}.beats li{max-width:640px}.beats{min-height:190px}
+  .tag{width:430px;min-height:540px;padding:112px 36px 36px}.tag h3{font-size:64px}.tag__t{font-size:25px}.tag p:last-child{font-size:21px}
+  .stops{width:560px}.stops li{padding:30px 34px}.stops h3{font-size:31px}.stops p,.row p+p,blockquote footer{font-size:20px}summary,blockquote p{font-size:26px}.foot{font-size:19px}
 }
 @media (prefers-reduced-motion:reduce){
   .film,.pound,.route{height:auto}

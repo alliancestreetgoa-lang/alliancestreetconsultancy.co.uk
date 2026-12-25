@@ -2,6 +2,7 @@ import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { ukKeep, uaeKeep } from './calc';
 import { map } from './map-data';
+import { tall } from './film';
 
 const $ = <T extends Element = HTMLElement>(s: string) => document.querySelector<T>(s)!;
 const gbp = (n: number) => '£' + Math.round(n).toLocaleString('en-GB');
@@ -99,7 +100,7 @@ export function initRoute() {
     line.style.strokeDashoffset = String(len - d);
     dots.forEach((c, i) => c.setAttribute('fill', s.t >= at(i) - 0.01 ? '#2fd67b' : '#0a0a0a'));
     // Phones see a window of the map that travels with the plane. The map is drawn once and slid, never redrawn.
-    if (innerWidth < 900) {
+    if (tall.matches) {
       const k = world.offsetHeight / 860, vw = innerWidth / k;
       world.style.transform = `translate3d(${-Math.min(1440 - vw, Math.max(0, b.x - vw / 2)) * k}px,${-(b.y - 430) * 0.55 * k}px,0)`;
     } else world.style.transform = '';

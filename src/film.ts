@@ -5,11 +5,15 @@ import { FRAMES as N, GROUP, DESKTOP, PHONE } from './film-data';
 const WALL_D = [[154,161,162],[155,161,162],[154,161,162],[154,160,161],[154,160,161],[154,160,161],[153,159,160],[151,157,158],[151,157,158],[152,158,159],[151,156,158],[147,152,154],[141,147,148],[134,140,141],[125,130,132],[116,121,123],[107,112,114],[98,104,106],[91,97,99],[86,94,96],[82,91,93]];
 const WALL_M = [[174,180,181],[173,179,180],[174,180,181],[175,180,182],[173,178,179],[171,177,179],[168,173,175],[162,167,169],[158,163,165],[154,159,161],[146,152,153],[137,142,143],[128,132,133],[117,122,122],[106,110,110],[101,105,104],[98,101,100],[95,98,96],[93,96,94],[94,96,94],[100,102,100]];
 
+// Which layout a screen gets depends on its shape, not only its width. style.css and index.html use the same rules.
+export const tall = matchMedia('(max-aspect-ratio: 4/5), (max-width: 899px) and (max-aspect-ratio: 1/1)');
+const tallPhone = matchMedia('(max-width: 599px) and (max-aspect-ratio: 1/1)');
+
 export function initFilm() {
   const root = document.querySelector<HTMLElement>('.film')!;
   const cv = root.querySelector('canvas')!, ctx = cv.getContext('2d')!;
-  const small = matchMedia('(max-width: 599px)').matches;  // phones get the light portrait frames
-  const narrow = matchMedia('(max-width: 899px)').matches; // stacked words, door sits lower
+  const small = tallPhone.matches;  // phones get the light portrait frames
+  const narrow = tall.matches; // stacked words, door sits lower
   const dir = import.meta.env.BASE_URL + 'film/v3/';
   const saver = !!(navigator as { connection?: { saveData?: boolean } }).connection?.saveData;
   const name = (i: number) => String(i).padStart(3, '0') + '.webp';
