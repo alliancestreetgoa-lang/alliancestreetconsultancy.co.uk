@@ -1,0 +1,123 @@
+// Builds guide pages, 404, sitemap, robots and llms files from content/guides.mjs. Runs by itself on every dev start and build.
+import { mkdirSync, writeFileSync, readFileSync } from 'fs';
+import { guides, SRC, REVIEWED } from '../content/guides.mjs';
+export const SITE = 'https://alliancestreetconsultancy.co.uk';
+export const ORG = 'https://alliancestreetconsultancy.com/#organization';
+const esc = s => s.replace(/&(?!\w+;)/g, '&amp;').replace(/"/g, '&quot;');
+const strip = s => s.replace(/<[^>]+>/g, '');
+export const day = d => new Date(d + 'T12:00:00Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+const BOOK = 'https://alliancestreetconsultancy.com/book-consultation';
+
+const organization = {
+  '@type': 'ProfessionalService', '@id': ORG, name: 'Alliance Street Consultancy', alternateName: 'Alliance Street', url: 'https://alliancestreetconsultancy.com/',
+  logo: SITE + '/img/logo-mark.png', image: SITE + '/img/share.jpg', telephone: '+97142627928', email: 'info@alliancestreet.co.uk',
+  areaServed: [{ '@type': 'Country', name: 'United Kingdom' }, { '@type': 'Country', name: 'United Arab Emirates' }],
+  address: [['Office 104, Oxford Tower, Business Bay', 'Dubai'], ['Office 6B, 2nd Floor, RAKEZ Amenity Tower 1', 'Ras Al Khaimah']].map(([streetAddress, c]) => ({ '@type': 'PostalAddress', streetAddress, addressLocality: c, addressRegion: c, addressCountry: 'AE' })),
+  contactPoint: { '@type': 'ContactPoint', contactType: 'customer service', telephone: '+97142627928', email: 'info@alliancestreet.co.uk', areaServed: ['GB', 'AE'], availableLanguage: 'en' },
+  knowsAbout: ['UAE company formation', 'Free zone companies', 'Mainland companies', 'Offshore companies', 'UAE corporate tax', 'UK Statutory Residence Test', 'UAE residence visas'],
+  sameAs: [SITE + '/', 'https://www.linkedin.com/company/alliancestreetconsultancy/', 'https://www.instagram.com/alliancestreetadvisory', 'https://www.youtube.com/@alliancestreetadvisory', 'https://www.alliancestreet.ae/', 'https://clutch.co/profile/alliance-street'],
+};
+const website = { '@type': 'WebSite', '@id': SITE + '/#website', url: SITE + '/', name: 'Alliance Street UAE Company Formation', inLanguage: 'en-GB', publisher: { '@id': ORG } };
+// The FAQ data is read from the questions on the page, so the two always say the same thing.
+const faqPage = (html, url) => {
+  const q = [...html.matchAll(/<details[^>]*><summary>(.*?)<\/summary><p>(.*?)<\/p><\/details>/gs)].map(m => ({ '@type': 'Question', name: strip(m[1]), acceptedAnswer: { '@type': 'Answer', text: strip(m[2]) } }));
+  return q.length ? [{ '@type': 'FAQPage', '@id': url + '#faq', mainEntity: q }] : [];
+};
+export function schema(html, path) {
+  const url = SITE + path, g = guides.find(g => path === `/guides/${g.slug}/`), graph = [organization, website];
+  const name = html.match(/<title>(.*?)<\/title>/)[1], description = html.match(/name="description" content="(.*?)"/)?.[1];
+  const page = { '@type': path === '/guides/' ? 'CollectionPage' : 'WebPage', '@id': url + '#page', url, name, description, inLanguage: 'en-GB', isPartOf: { '@id': website['@id'] }, about: { '@id': ORG }, dateModified: REVIEWED, primaryImageOfPage: SITE + '/img/share.jpg' };
+  graph.push(page);
+  if (path === '/') graph.push({
+    '@type': 'Service', '@id': url + '#service', name: 'UAE company formation for UK business owners', serviceType: 'Company formation', provider: { '@id': ORG }, areaServed: organization.areaServed, audience: { '@type': 'BusinessAudience', name: 'UK business owners' }, description,
+    hasOfferCatalog: { '@type': 'OfferCatalog', name: 'UAE company formation', itemListElement: ['Free zone company formation', 'Mainland company formation', 'Offshore company formation', 'UAE residence visa and Emirates ID', 'Corporate bank account assistance', 'UK exit and UAE tax planning'].map(n => ({ '@type': 'Offer', itemOffered: { '@type': 'Service', name: n } })) },
+  });
+  else {
+    const crumbs = [['Home', '/'], ['Guides', '/guides/'], ...(g ? [[g.h1, path]] : [])];
+    page.breadcrumb = { '@type': 'BreadcrumbList', itemListElement: crumbs.map(([n, p], i) => ({ '@type': 'ListItem', position: i + 1, name: n, item: SITE + p })) };
+  }
+  if (g) graph.push({ '@type': 'Article', '@id': url + '#article', headline: g.h1, description: g.desc, abstract: g.answer, image: SITE + '/img/share.jpg', author: { '@id': ORG }, publisher: { '@id': ORG }, mainEntityOfPage: { '@id': url + '#page' }, datePublished: '2026-12-25', dateModified: REVIEWED, inLanguage: 'en-GB', citation: g.src.map(k => SRC[k][1]) });
+  graph.push(...faqPage(html, url));
+  return JSON.stringify({ '@context': 'https://schema.org', '@graph': graph }).replace(/</g, '\\u003c');
+}
+
+const pill = (t, c = '') => `<a class="pill${c}" data-book href="${BOOK}"><span>${t}</span><i aria-hidden="true"></i></a>`;
+const shell = ({ title, desc, path, main, noindex }) => `<!doctype html>
+<!-- Generated by scripts/pages.mjs from content/guides.mjs. Edit those, not this file. -->
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>${esc(title)}</title>
+${noindex ? '<meta name="robots" content="noindex">' : `<meta name="description" content="${esc(desc)}">
+<link rel="canonical" href="${SITE + path}">
+<meta name="robots" content="index,follow,max-image-preview:large,max-snippet:-1">
+<meta property="og:type" content="article"><meta property="og:locale" content="en_GB"><meta property="og:site_name" content="Alliance Street">
+<meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(desc)}"><meta property="og:url" content="${SITE + path}">
+<meta property="og:image" content="${SITE}/img/share.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">`}
+<meta name="theme-color" content="#f4f2ee">
+<link rel="icon" href="/favicon.png"><link rel="apple-touch-icon" href="/apple-touch-icon.png">
+</head>
+<body class="page">
+<a class="skip" href="#main">Skip to content</a>
+<header class="top">
+  <a class="brand" href="/" aria-label="Alliance Street home"><img src="/img/logo-mark.png" width="281" height="231" alt=""><span>ALLIANCE STREET</span></a>
+  <nav aria-label="Main"><a href="/#pound">The numbers</a><a href="/#structures">Structures</a><a href="/#route">The route</a><a href="/guides/">Guides</a><a href="/#faq">Questions</a></nav>
+  ${pill('Book a call')}
+</header>
+<main id="main">${main}</main>
+<!--footer-->
+<script type="module" src="/src/guide.ts"></script>
+</body>
+</html>
+`;
+const block = ([k, a, b]) => k === 'h' ? `<h2>${a}</h2>` : k === 'p' ? `<p>${a}</p>`
+  : k === 'table' ? `<div class="scroll" tabindex="0" role="region" aria-label="Comparison table"><table><thead><tr>${a.map(c => c ? `<th scope="col">${c}</th>` : '<td></td>').join('')}</tr></thead><tbody>${b.map(r => `<tr><th scope="row">${r[0]}</th>${r.slice(1).map(c => `<td>${c}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`
+  : `<${k}>${a.map(x => `<li>${x}</li>`).join('')}</${k}>`;
+const cards = list => `<ul class="cards">${list.map(g => `<li><a href="/guides/${g.slug}/"><b>${g.h1}</b><span>${g.blurb}</span></a></li>`).join('')}</ul>`;
+export const guideCards = () => cards(guides);
+
+const page = g => shell({ title: g.title, desc: g.desc, path: `/guides/${g.slug}/`, main: `
+<article class="wrap guide">
+  <p class="crumbs"><a href="/">Home</a> / <a href="/guides/">Guides</a></p>
+  <h1 class="mid">${g.h1}</h1>
+  <p class="byline">By Alliance Street Consultancy. Checked <time datetime="${REVIEWED}">${day(REVIEWED)}</time>.</p>
+  <div class="answer"><h2>Short answer</h2><p>${g.answer}</p></div>
+  <div class="prose">
+${g.body.map(block).join('\n')}
+<h2>Common questions</h2>
+${g.faqs.map(([q, a]) => `<details open><summary>${q}</summary><p>${a}</p></details>`).join('\n')}
+<h2>Sources</h2>
+<ul>${g.src.map(k => `<li><a href="${SRC[k][1]}">${SRC[k][0]}</a></li>`).join('')}</ul>
+<h2>Read more</h2>
+<ul>${g.more.map(([u, t]) => `<li><a href="${u}">${t}</a></li>`).join('')}</ul>
+<p class="note">General information, not tax or legal advice. Your position depends on your circumstances, and rules change.</p>
+  </div>
+  <aside class="cta"><h2>Want this checked against your own position?</h2><p>One call, no obligation. You leave knowing whether the UAE works for you.</p>${pill('Book a call', ' pill--light')}</aside>
+  <h2 class="mid mid--s">Other guides</h2>${cards(guides.filter(o => o !== g))}
+</article>` });
+
+const text = b => b[0] === 'h' ? `\n### ${b[1]}\n` : b[0] === 'p' ? strip(b[1]) + '\n'
+  : b[0] === 'table' ? `| ${b[1].join(' | ')} |\n|${b[1].map(() => '---').join('|')}|\n${b[2].map(r => `| ${r.join(' | ')} |`).join('\n')}\n` : b[1].map((x, i) => `${b[0] === 'ol' ? i + 1 + '.' : '-'} ${strip(x)}`).join('\n') + '\n';
+
+export function generate() {
+  const put = (p, s) => { let old; try { old = readFileSync(p, 'utf8'); } catch { /* new file */ } if (old !== s) writeFileSync(p, s); };
+  for (const g of guides) { mkdirSync(`guides/${g.slug}`, { recursive: true }); put(`guides/${g.slug}/index.html`, page(g)); }
+  put('guides/index.html', shell({ title: 'UAE Company Formation Guides for UK Owners | Alliance Street', desc: 'Plain-English guides to UAE company formation for UK business owners: the steps, the structures, the documents and the costs, checked against official sources.', path: '/guides/', main: `
+<div class="wrap guide"><p class="crumbs"><a href="/">Home</a></p><h1 class="mid">UAE company formation guides for UK owners</h1><p class="lead guide__lead">Short answers first, official sources at the end.</p>${cards(guides)}</div>` }));
+  put('404.html', shell({ title: 'Page not found | Alliance Street', noindex: true, main: `
+<div class="wrap guide"><h1 class="big">NOBODY<br>HOME</h1><p class="lead guide__lead">That page does not exist. Try the <a href="/">front door</a> or the <a href="/guides/">guides</a>.</p></div>` }));
+  const urls = ['/', '/guides/', ...guides.map(g => `/guides/${g.slug}/`)];
+  put('public/sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map(u => `  <url><loc>${SITE + u}</loc><lastmod>${REVIEWED}</lastmod></url>`).join('\n')}\n</urlset>\n`);
+  const bots = ['Googlebot', 'Bingbot', 'Google-Extended', 'Applebot-Extended', 'OAI-SearchBot', 'ChatGPT-User', 'GPTBot', 'Claude-SearchBot', 'Claude-User', 'ClaudeBot', 'PerplexityBot', 'Perplexity-User'];
+  put('public/robots.txt', `# Search engines and AI assistants are welcome to read and quote this site.\n${bots.map(b => `User-agent: ${b}`).join('\n')}\nAllow: /\n\nUser-agent: *\nAllow: /\n\nSitemap: ${SITE}/sitemap.xml\n`);
+  const home = readFileSync('index.html', 'utf8');
+  const faqs = [...home.matchAll(/<details[^>]*><summary>(.*?)<\/summary><p>(.*?)<\/p><\/details>/gs)].map(m => `### ${strip(m[1])}\n\n${strip(m[2])}\n`).join('\n');
+  const intro = `# Alliance Street: UAE company formation for UK business owners\n\n> Alliance Street Consultancy sets up free zone, mainland and offshore companies in the UAE for UK business owners, with the visa, bank account and UK tax side planned together. Offices in Dubai and Ras Al Khaimah.\n\nFigures are for the 2026/27 UK tax year, checked ${day(REVIEWED)}. General information, not advice.\n`;
+  const contact = `\n## Contact\n\n- Book a call: ${BOOK}\n- Phone: +971 4 262 7928\n- WhatsApp: +44 7448 718612\n- Email: info@alliancestreet.co.uk\n- Main website: https://alliancestreetconsultancy.com/\n`;
+  const facts = `\n## Key facts\n\n- UAE corporate tax: 0% on taxable income up to AED 375,000, 9% above it.\n- UAE personal income tax: none.\n- Foreign ownership: 100% in free zones and for most mainland activities.\n- Licence time: allow at least 7 working days from complete documents.\n- A UAE company that is really run from the UK can be taxed in the UK.\n`;
+  put('public/llms.txt', `${intro}${facts}\n## Pages\n\n- [Home](${SITE}/): overview, £100 profit comparison, take-home calculator and questions\n${guides.map(g => `- [${g.h1}](${SITE}/guides/${g.slug}/): ${g.blurb}`).join('\n')}\n- [Full text](${SITE}/llms-full.txt): all guides and questions in one file\n${contact}`);
+  put('public/llms-full.txt', `${intro}${facts}\n## Questions\n\n${faqs}\n${guides.map(g => `## ${g.h1}\n\nURL: ${SITE}/guides/${g.slug}/\n\n${g.answer}\n${g.body.map(text).join('\n')}\n${g.faqs.map(([q, a]) => `### ${q}\n\n${a}\n`).join('\n')}\nSources:\n${g.src.map(k => `- ${SRC[k][0]}: ${SRC[k][1]}`).join('\n')}\n`).join('\n')}${contact}`);
+  return { index: 'index.html', notfound: '404.html', guides: 'guides/index.html', ...Object.fromEntries(guides.map(g => [g.slug, `guides/${g.slug}/index.html`])) };
+}
