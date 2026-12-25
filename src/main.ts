@@ -8,7 +8,7 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import Lenis from 'lenis';
 import { tagBooking } from './book';
 import { initFilm, tall } from './film';
-import { initCoins, initCalc, initFollows, initRows, initRoute, initKnock, drawMap } from './sections';
+import { initCoins, initCalc, initFollows, initRows, initRoute, initRouteReveal, initKnock, drawMap } from './sections';
 
 gsap.registerPlugin(ScrollTrigger);
 ScrollTrigger.config({ ignoreMobileResize: true });
@@ -41,6 +41,7 @@ if (!calm) {
   initFollows();
   initRows();
   initRoute();
+  initRouteReveal();
   initKnock();
 }
 document.fonts.ready.then(() => {

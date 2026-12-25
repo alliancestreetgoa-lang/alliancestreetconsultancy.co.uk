@@ -77,9 +77,9 @@ export function initRows() {
 
 export function drawMap() {
   const [lx, ly] = map.london, [dx, dy] = map.dubai;
-  $('.route__base').innerHTML = `<path d="${map.base}" fill="#4d4d4d"/><path d="${map.uk}" fill="#ff4d63"/><path d="${map.uae}" fill="#2fd67b"/>`;
+  $('.route__base').innerHTML = `<path d="${map.base}" stroke="#4d4d4d"/><path class="route__far" d="${map.far}" stroke="#4d4d4d"/><path d="${map.uk}" stroke="#ff4d63"/><path d="${map.uae}" stroke="#2fd67b"/>`;
   $('.route__live').innerHTML = `<defs><linearGradient id="g" gradientUnits="userSpaceOnUse" x1="${lx}" y1="${ly}" x2="${dx}" y2="${dy}"><stop offset="0" stop-color="#ff4d63"/><stop offset="1" stop-color="#2fd67b"/></linearGradient></defs>
-  <path d="${map.route}" fill="none" stroke="#fff" stroke-opacity=".28" stroke-width="2" stroke-dasharray="2 9" stroke-linecap="round"/>
+  <path class="route__way" d="${map.route}" fill="none" stroke="#fff" stroke-opacity=".28" stroke-width="2" stroke-dasharray="2 9" stroke-linecap="round"/>
   <path class="route__line" d="${map.route}" fill="none" stroke="url(#g)" stroke-width="5"/>
   <g class="route__pins"></g><circle cx="${dx}" cy="${dy}" r="0" class="route__ring" fill="none" stroke="#2fd67b" stroke-width="3"/>
   <g class="route__plane"><path d="M24 0 6-4-4-20h-5l5 16-11 1-5-6h-4l3 9-3 9h4l5-6 11 1-5 16h5L6 4z" fill="#fff"/></g>`;
@@ -91,7 +91,7 @@ export function initRoute() {
   const at = (i: number) => i / (n - 1);
   stops.forEach((_, i) => { const p = line.getPointAtLength(len * at(i)); pins.insertAdjacentHTML('beforeend', `<circle cx="${p.x}" cy="${p.y}" r="8" fill="#0a0a0a" stroke="#fff" stroke-width="3"/>`); });
   const dots = [...pins.children] as SVGCircleElement[];
-  const world = $('.route__world');
+  const world = $('.route__world'), stage = $('.route__stage'), top = $('.top');
   line.style.strokeDasharray = String(len);
   const s = { t: 0 };
   const put = () => {
@@ -103,17 +103,39 @@ export function initRoute() {
     if (tall.matches) {
       const k = world.offsetHeight / 860, vw = innerWidth / k;
       world.style.transform = `translate3d(${-Math.min(1440 - vw, Math.max(0, b.x - vw / 2)) * k}px,${-(b.y - 430) * 0.55 * k}px,0)`;
-    } else world.style.transform = '';
+    }
   };
-  put();
-  const tl = gsap.timeline({ defaults: { ease: 'none' }, scrollTrigger: { trigger: '.route', start: 'top top', end: 'bottom bottom', scrub: true, onRefresh: put }, onUpdate: put });
+  // Wide screens show the whole route at once, between the menu and the bottom edge.
+  const fit = () => {
+    if (!tall.matches) {
+      const W = stage.offsetWidth, H = stage.offsetHeight, [lx, ly] = map.london, [dx, dy] = map.dubai;
+      const y0 = top.offsetHeight + Math.min(56, H * 0.09), y1 = H - Math.min(64, H * 0.09);
+      const k = Math.min((y1 - y0) / (dy - ly), (W - 120) / (dx - lx));
+      world.style.cssText = `inset:0 auto auto 0;width:${1440 * k}px;height:${860 * k}px;transform:translate(${W / 2 - ((lx + dx) / 2) * k}px,${(y0 + y1) / 2 - ((ly + dy) / 2) * k}px)`;
+    }
+    put();
+  };
+  fit(); addEventListener('resize', fit);
+  const tl = gsap.timeline({ defaults: { ease: 'none' }, scrollTrigger: { trigger: '.route', start: 'top top', end: 'bottom bottom', scrub: 0.6, onRefresh: fit }, onUpdate: put });
+  // The plane never stops moving; each card changes as it reaches the next stop.
+  tl.to(s, { t: 1, duration: (n - 1) * 10 }, 0);
   for (let i = 1; i < n; i++) {
     const t = i * 10;
-    tl.to(s, { t: at(i), duration: 6, ease: 'sine.inOut' }, t - 4)
-      .to(stops[i - 1], { autoAlpha: 0, y: -30, duration: 2 }, t - 2)
+    tl.to(stops[i - 1], { autoAlpha: 0, y: -30, duration: 2 }, t - 2)
       .fromTo(stops[i], { autoAlpha: 0, y: 40 }, { autoAlpha: 1, y: 0, duration: 2 }, t);
   }
   tl.to('.route__ring', { attr: { r: 70 }, opacity: 0, duration: 6 }, 52).to({}, { duration: 4 }, 56);
+}
+
+/* The map section arrives with the scroll: title rises, map fades up, stops appear from London to Dubai, then the card. */
+export function initRouteReveal() {
+  gsap.timeline({ defaults: { ease: 'power2.out' }, scrollTrigger: { trigger: '.route', start: 'top 85%', end: 'top top', scrub: 0.6 } })
+    .fromTo('.route__base', { opacity: 0, y: 90 }, { opacity: 1, y: 0, duration: 7 }, 0)
+    .fromTo('.route .rise>span', { yPercent: 110 }, { yPercent: 0, duration: 4.5, stagger: 1.2 }, 1.5)
+    .fromTo('.route__way', { opacity: 0 }, { opacity: 1, duration: 4 }, 3)
+    .fromTo('.route__pins circle', { attr: { r: 0 }, opacity: 0 }, { attr: { r: 8 }, opacity: 1, duration: 2, stagger: 0.8, ease: 'back.out(2)' }, 3)
+    .fromTo('.route__plane', { opacity: 0 }, { opacity: 1, duration: 2 }, 3)
+    .fromTo('.stops', { y: 110, autoAlpha: 0 }, { y: 0, autoAlpha: 1, duration: 3.5 }, 6.5);
 }
 
 export function initKnock() {
