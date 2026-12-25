@@ -143,7 +143,7 @@ input[type=range]::-moz-range-thumb{width:26px;height:44px;background:var(--red)
 
 /* ---------- UK rules ---------- */
 .follows{background:var(--ink);color:#fff;overflow:clip}
-.follows__stage{min-height:100svh;display:flex;align-items:center;overflow-x:auto}
+.follows__stage{position:sticky;top:0;min-height:100svh;display:flex;align-items:center;overflow-x:auto}
 .follows__track{display:flex;align-items:center;gap:clamp(28px,4vw,64px);padding:110px 20px 80px;width:max-content;will-change:transform}
 .follows__head{width:min(84vw,860px)}.follows__head .lead{margin-top:24px;max-width:30em;color:rgba(255,255,255,.82)}
 .tag{width:min(78vw,340px);min-height:430px;background:var(--amber);color:var(--ink);padding:92px 28px 28px;position:relative;clip-path:polygon(22% 0,78% 0,100% 13%,100% 100%,0 100%,0 13%);transform-origin:50% 40px;flex:none}
@@ -165,7 +165,8 @@ input[type=range]::-moz-range-thumb{width:26px;height:44px;background:var(--red)
 /* ---------- route ---------- */
 .route{position:relative;height:560vh;background:var(--ink);color:#fff}
 .route__stage{position:sticky;top:0;height:100svh;overflow:hidden}
-.route__map{position:absolute;inset:0;width:100%;height:100%}
+.route__world{position:absolute;inset:0}
+.route__map{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
 .route__text{position:relative;height:100%;display:flex;flex-direction:column;justify-content:space-between;padding-block:92px 40px;pointer-events:none}
 .route .big{font-size:clamp(40px,6.4vw,100px);align-self:flex-end;text-align:right}
 .stops{list-style:none;padding:0;position:relative;min-height:196px;width:min(100%,430px);counter-reset:s}
@@ -232,7 +233,11 @@ details p{padding:0 44px 24px 0;color:#3d3d3d;max-width:68ch}
   .split--same .l{top:88px;left:16px}.split--same .r{top:auto;bottom:70px;right:16px}
   .split--set b{font-size:15.5vw}
   .split--set .l{top:84px;left:16px;right:auto}.split--set .r{top:calc(84px + 14vw);left:auto;right:16px}
-  .film__stage{background:#aeb2b1}
+  /* Full height with the address bar hidden, so the picture never changes size mid-scroll. --bar is the bar's height. */
+  .film__stage{background:#aeb2b1;--bar:0px}
+  @supports (height:100lvh){.film__stage{height:100lvh;--bar:calc(100lvh - 100svh)}}
+  .card--intro{bottom:calc(34px + var(--bar))}.gains{bottom:calc(7svh + var(--bar))}.split--same .r{bottom:calc(70px + var(--bar))!important}
+  .route__world{right:auto;width:calc(100svh*1440/860);will-change:transform}
   .film__poster{top:auto;bottom:0;height:73%;object-position:50% 100%;-webkit-mask-image:linear-gradient(transparent,#000 7%);mask-image:linear-gradient(transparent,#000 7%)}
   .slip{width:220px;margin-left:-110px}.slip strong{font-size:36px}
   .pound__stage{padding-bottom:18px}

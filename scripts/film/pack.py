@@ -4,8 +4,8 @@ import subprocess,sys,os,re
 site=sys.argv[1]; G=8; N=600; out={}
 os.makedirs(f'{site}/public/film/v3',exist_ok=True)
 def run(d):
-    crf='20' if d=='d' else '21'
-    raw=subprocess.run(['ffmpeg','-v','error','-framerate','60','-i',f'even/{d}/%03d.png','-vf','scale=out_color_matrix=bt709:out_range=tv,format=yuv420p','-colorspace','bt709','-color_primaries','bt709','-color_trc','bt709','-c:v','libx264','-preset','slow','-crf',crf,'-bf','0','-threads','4','-x264-params',f'keyint={G}:min-keyint={G}:scenecut=0:aud=1:repeat-headers=1','-f','h264','-'],stdout=subprocess.PIPE,check=True).stdout
+    crf='20'; fit='' if d=='d' else 'scale=810:1152:flags=lanczos,' # phones move on a lighter picture and rest on a sharp one
+    raw=subprocess.run(['ffmpeg','-v','error','-framerate','60','-i',f'even/{d}/%03d.png','-vf',fit+'scale=out_color_matrix=bt709:out_range=tv,format=yuv420p','-colorspace','bt709','-color_primaries','bt709','-color_trc','bt709','-c:v','libx264','-preset','slow','-crf',crf,'-bf','0','-threads','4','-x264-params',f'keyint={G}:min-keyint={G}:scenecut=0:aud=1:repeat-headers=1','-f','h264','-'],stdout=subprocess.PIPE,check=True).stdout
     cut=[m.start() for m in re.finditer(b'\x00\x00\x00\x01\x09',raw)]+[len(raw)]
     au=[raw[a:b] for a,b in zip(cut,cut[1:])]; assert len(au)==N,len(au)
     sps=raw[raw.index(b'\x00\x00\x00\x01\x67')+5:][:3]

@@ -55,16 +55,19 @@ export function initCalc() {
 
 /* Luggage tags on a rail. They swing with your scroll speed. */
 export function initFollows() {
-  const track = $('.follows__track'), stage = $('.follows__stage');
+  const track = $('.follows__track'), stage = $('.follows__stage'), box = $('.follows');
   stage.style.overflow = 'hidden';
   const dist = () => Math.max(0, track.scrollWidth - innerWidth);
-  gsap.to(track, { x: () => -dist(), ease: 'none', scrollTrigger: { trigger: stage, start: 'top top', end: () => '+=' + dist() * 1.15, pin: true, scrub: true, invalidateOnRefresh: true } });
+  // The browser itself holds the rail still (sticky), so it cannot jump on phones.
+  const fit = () => { box.style.height = stage.offsetHeight + dist() * 1.15 + 'px'; };
+  fit(); ScrollTrigger.addEventListener('refreshInit', fit);
+  const slide = gsap.to(track, { x: () => -dist(), ease: 'none', scrollTrigger: { trigger: box, start: 'top top', end: () => '+=' + dist() * 1.15, scrub: true, invalidateOnRefresh: true } });
   const tags = gsap.utils.toArray<HTMLElement>('.tag');
   const swing = tags.map(t => gsap.quickTo(t, 'rotation', { duration: 0.9, ease: 'elastic.out(1,0.45)' }));
-  ScrollTrigger.create({ trigger: stage, start: 'top bottom', end: () => '+=' + (dist() * 1.15 + innerHeight), onUpdate: s => { const r = gsap.utils.clamp(-9, 9, s.getVelocity() / 260); swing.forEach((f, i) => f(r * (0.7 + (i % 3) * 0.2))); } });
+  ScrollTrigger.create({ trigger: box, start: 'top bottom', end: () => '+=' + (dist() * 1.15 + innerHeight), onUpdate: s => { const r = gsap.utils.clamp(-9, 9, s.getVelocity() / 260); swing.forEach((f, i) => f(r * (0.7 + (i % 3) * 0.2))); } });
   ScrollTrigger.addEventListener('scrollEnd', () => swing.forEach(f => f(0)));
   // Keyboard users: bring a focused link inside the rail into view.
-  track.querySelector('a')!.addEventListener('focus', e => { stage.scrollLeft = 0; if ((e.target as HTMLElement).matches(':focus-visible')) { const t = ScrollTrigger.getAll().find(s => s.pin === stage); if (t) scrollTo(0, t.end); } });
+  track.querySelector('a')!.addEventListener('focus', e => { stage.scrollLeft = 0; if ((e.target as HTMLElement).matches(':focus-visible')) { scrollTo(0, slide.scrollTrigger!.end); } });
 }
 
 export function initRows() {
@@ -73,8 +76,8 @@ export function initRows() {
 
 export function drawMap() {
   const [lx, ly] = map.london, [dx, dy] = map.dubai;
-  $('.route__map').innerHTML = `<defs><linearGradient id="g" gradientUnits="userSpaceOnUse" x1="${lx}" y1="${ly}" x2="${dx}" y2="${dy}"><stop offset="0" stop-color="#ff4d63"/><stop offset="1" stop-color="#2fd67b"/></linearGradient></defs>
-  <path d="${map.base}" fill="#4d4d4d"/><path d="${map.uk}" fill="#ff4d63"/><path d="${map.uae}" fill="#2fd67b"/>
+  $('.route__base').innerHTML = `<path d="${map.base}" fill="#4d4d4d"/><path d="${map.uk}" fill="#ff4d63"/><path d="${map.uae}" fill="#2fd67b"/>`;
+  $('.route__live').innerHTML = `<defs><linearGradient id="g" gradientUnits="userSpaceOnUse" x1="${lx}" y1="${ly}" x2="${dx}" y2="${dy}"><stop offset="0" stop-color="#ff4d63"/><stop offset="1" stop-color="#2fd67b"/></linearGradient></defs>
   <path d="${map.route}" fill="none" stroke="#fff" stroke-opacity=".28" stroke-width="2" stroke-dasharray="2 9" stroke-linecap="round"/>
   <path class="route__line" d="${map.route}" fill="none" stroke="url(#g)" stroke-width="5"/>
   <g class="route__pins"></g><circle cx="${dx}" cy="${dy}" r="0" class="route__ring" fill="none" stroke="#2fd67b" stroke-width="3"/>
@@ -87,7 +90,7 @@ export function initRoute() {
   const at = (i: number) => i / (n - 1);
   stops.forEach((_, i) => { const p = line.getPointAtLength(len * at(i)); pins.insertAdjacentHTML('beforeend', `<circle cx="${p.x}" cy="${p.y}" r="8" fill="#0a0a0a" stroke="#fff" stroke-width="3"/>`); });
   const dots = [...pins.children] as SVGCircleElement[];
-  const svg = $<SVGSVGElement>('.route__map');
+  const world = $('.route__world');
   line.style.strokeDasharray = String(len);
   const s = { t: 0 };
   const put = () => {
@@ -95,9 +98,11 @@ export function initRoute() {
     plane.setAttribute('transform', `translate(${b.x} ${b.y}) rotate(${(Math.atan2(b.y - a.y, b.x - a.x) * 180) / Math.PI}) scale(1.35)`);
     line.style.strokeDashoffset = String(len - d);
     dots.forEach((c, i) => c.setAttribute('fill', s.t >= at(i) - 0.01 ? '#2fd67b' : '#0a0a0a'));
-    // Phones see a window of the map that travels with the plane.
-    if (innerWidth < 900) { const vw = (860 * innerWidth) / innerHeight; svg.setAttribute('viewBox', `${Math.min(1440 - vw, Math.max(0, b.x - vw / 2))} ${(b.y - 430) * 0.55} ${vw} 860`); }
-    else svg.setAttribute('viewBox', '0 0 1440 860');
+    // Phones see a window of the map that travels with the plane. The map is drawn once and slid, never redrawn.
+    if (innerWidth < 900) {
+      const k = world.offsetHeight / 860, vw = innerWidth / k;
+      world.style.transform = `translate3d(${-Math.min(1440 - vw, Math.max(0, b.x - vw / 2)) * k}px,${-(b.y - 430) * 0.55 * k}px,0)`;
+    } else world.style.transform = '';
   };
   put();
   const tl = gsap.timeline({ defaults: { ease: 'none' }, scrollTrigger: { trigger: '.route', start: 'top top', end: 'bottom bottom', scrub: true, onRefresh: put }, onUpdate: put });

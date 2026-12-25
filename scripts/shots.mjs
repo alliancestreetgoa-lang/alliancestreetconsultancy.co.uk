@@ -11,7 +11,7 @@ const spots = await p.evaluate(() => {
   for (const f of [0, .12, .2, .28, .36, .46, .56, .64, .78, .97]) add('film' + f, f * (h('.film') - vh));
   for (const f of [.02, .3, .52, .62, .8, .98]) add('pound' + f, top('.pound') + f * (h('.pound') - vh));
   add('calc', top('.calc') - 40);
-  const F = document.querySelector('.follows__stage'), sp = F.closest('.pin-spacer'), t = sp.getBoundingClientRect().top + scrollY, d = sp.offsetHeight - vh;
+  const sp = document.querySelector('.follows'), t = sp.getBoundingClientRect().top + scrollY, d = sp.offsetHeight - vh;
   for (const f of [0, .4, .75, 1]) add('follows' + f, t + f * d);
   add('structures', top('.structures')); add('rows', top('.rows') + 100);
   for (const f of [.02, .4, .7, .98]) add('route' + f, top('.route') + f * (h('.route') - vh));

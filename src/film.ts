@@ -1,6 +1,10 @@
 import gsap from 'gsap';
 import { FRAMES as N, GROUP, DESKTOP, PHONE } from './film-data';
 
+// Colour of the plain wall at the top of every eighth opening picture (big screens, phones), so nothing is read back while scrolling.
+const WALL_D = [[154,161,162],[155,161,162],[154,161,162],[154,160,161],[154,160,161],[154,160,161],[153,159,160],[151,157,158],[151,157,158],[152,158,159],[151,156,158],[147,152,154],[141,147,148],[134,140,141],[125,130,132],[116,121,123],[107,112,114],[98,104,106],[91,97,99],[86,94,96],[82,91,93]];
+const WALL_M = [[174,180,181],[173,179,180],[174,180,181],[175,180,182],[173,178,179],[171,177,179],[168,173,175],[162,167,169],[158,163,165],[154,159,161],[146,152,153],[137,142,143],[128,132,133],[117,122,122],[106,110,110],[101,105,104],[98,101,100],[95,98,96],[93,96,94],[94,96,94],[100,102,100]];
+
 export function initFilm() {
   const root = document.querySelector<HTMLElement>('.film')!;
   const cv = root.querySelector('canvas')!, ctx = cv.getContext('2d')!;
@@ -21,7 +25,7 @@ export function initFilm() {
   for (const s of [16, 8, 4, 2, 1]) for (let k = 0; k < KEYS; k += s) if (!layout.includes(k * GROUP)) layout.push(k * GROUP);
   for (let i = 0; i < N; i++) if (i % GROUP) layout.push(i);
 
-  let decoder: VideoDecoder | undefined, working = false, failed = false;
+  let decoder: VideoDecoder | undefined, working = false, failed = false, gap = 1;
   const group = (i: number) => Math.floor(i / GROUP);
   function tidy() {
     const g = group(cur);
@@ -35,8 +39,11 @@ export function initFilm() {
       if (k < 0 || k >= KEYS || !data[k * GROUP]) continue;
       const all: number[] = [];
       for (let i = k * GROUP; i < Math.min(N, (k + 1) * GROUP) && data[i]; i++) { all.push(i); if (fast) break; }
-      if (all.some(i => !ready.has(i))) return all;
+      // Phones on a quick flick keep every second picture: the eye cannot tell, and the phone does half the work.
+      gap = small && speed > 2 ? 2 : 1;
+      if (all.some(i => i % gap === 0 && !ready.has(i))) return all;
     }
+    gap = 1;
     for (let i = 0; i < N; i += GROUP * 8) if (data[i] && !ready.has(i)) return [i];
   }
   async function work() {
@@ -87,9 +94,9 @@ export function initFilm() {
     const film = small ? PHONE : DESKTOP;
     try {
       if (saver || typeof VideoDecoder === 'undefined') return fallback();
-      const config: VideoDecoderConfig = { codec: film.codec, codedWidth: small ? 1080 : 1920, codedHeight: small ? 1536 : 1086, optimizeForLatency: true };
+      const config: VideoDecoderConfig = { codec: film.codec, codedWidth: small ? 810 : 1920, codedHeight: small ? 1152 : 1086, optimizeForLatency: true };
       if (!(await VideoDecoder.isConfigSupported(config)).supported) return fallback();
-      decoder = new VideoDecoder({ output: f => { making.push(keep(Math.round(f.timestamp / 1000), f, () => f.close())); }, error: fallback });
+      decoder = new VideoDecoder({ output: f => { const i = Math.round(f.timestamp / 1000); if (i % gap || ready.has(i)) f.close(); else making.push(keep(i, f, () => f.close())); }, error: fallback });
       decoder.configure(config);
       const res = await fetch(`${dir}${small ? 'm' : 'd'}.bin`); if (!res.ok || !res.body) return fallback();
       const reader = res.body.getReader();
@@ -108,25 +115,23 @@ export function initFilm() {
   // The opening picture is already on screen, so the film waits for the page itself to finish.
   if (document.readyState === 'complete') start(); else addEventListener('load', start, { once: true });
 
-  /* ---- 4K picture, shown when the scroll rests ---- */
-  const useHi = !small && !saver;
+  /* ---- sharp picture (4K, or full phone size), shown when the scroll rests ---- */
+  const useHi = !saver, STEP = small ? 3 : 2; // sharp stills exist for every second picture, every third on phones
   let hi: { i: number; b: ImageBitmap; a: number } | undefined, want = -1;
   const dropHi = () => { hi?.b.close(); hi = undefined; };
   async function sharpen(i: number) {
     if (hi?.i === i || want === i) return;
     want = i;
     try {
-      const blob = await (await fetch(`${dir}k/${name(i)}`)).blob();
+      const blob = await (await fetch(`${dir}${small ? 'm' : 'k'}/${name(i)}`)).blob();
       const w = Math.round(clamp(Math.max(cv.width, cv.height * 1.768) * state.zoom, 1920, 3818));
-      const b = await createImageBitmap(blob, { resizeWidth: w, resizeQuality: 'high' }).catch(() => createImageBitmap(blob));
+      const b = small ? await createImageBitmap(blob) : await createImageBitmap(blob, { resizeWidth: w, resizeQuality: 'high' }).catch(() => createImageBitmap(blob));
       if (want === i && cur === i) { dropHi(); hi = { i, b, a: 0 }; dirty = true; } else b.close();
     } catch { /* stays on the 1920 picture */ }
     if (want === i) want = -1;
   }
 
   /* ---- drawing ---- */
-  const wall = document.createElement('canvas'); wall.width = 8; wall.height = 1;
-  const wctx = wall.getContext('2d', { willReadFrequently: true })!;
   function put(im: ImageBitmap, alpha: number) {
     const W = cv.width, H = cv.height;
     // On narrow screens the opening shot sits lower and smaller; plain wall fills the space above it.
@@ -152,7 +157,8 @@ export function initFilm() {
     const a = ready.get(i), b = ready.get(j), t = clamp((cur - i) / (j - i), 0, 1);
     let im = a, top: number;
     ctx.imageSmoothingQuality = 'high';
-    if (a && t <= 0.001) top = put(a, 1);
+    if (small && speed > 2 && j - i <= speed && (a || b)) { im = !b || (a && t < 0.5) ? a : b; top = put(im!, 1); } // quick flick: one clean picture, no double image
+    else if (a && t <= 0.001) top = put(a, 1);
     else if (a && b) {
       // Neighbouring pictures are a few pixels apart, so a soft mix gives the steps in between.
       top = put(a, 1); put(b, t);
@@ -162,11 +168,8 @@ export function initFilm() {
     }
     if (hi && cur === hi.i) put(hi.b, hi.a);
     if (top > 0) {
-      // Plain wall only: the far left and right, clear of the arch and its dark window.
-      const sw = Math.round(im!.width * 0.08), sh = Math.round(im!.height * 0.014);
-      wctx.drawImage(im!, 0, 0, sw, sh, 0, 0, 4, 1); wctx.drawImage(im!, im!.width - sw, 0, sw, sh, 4, 0, 4, 1);
-      const px = wctx.getImageData(0, 0, 8, 1).data, avg = (c: number) => { let t = 0; for (let k = c; k < 32; k += 4) t += px[k]; return Math.round(t / 8); };
-      const r = avg(0), g = avg(1), bl = avg(2), f = Math.min(40, top);
+      const w = small ? WALL_M : WALL_D, k = clamp(cur / 8, 0, w.length - 1.001), n = Math.floor(k), f = Math.min(40, top);
+      const [r, g, bl] = w[n].map((c, j) => Math.round(c + (w[n + 1][j] - c) * (k - n)));
       const grad = ctx.createLinearGradient(0, top, 0, top + f);
       grad.addColorStop(0, `rgb(${r},${g},${bl})`); grad.addColorStop(1, `rgba(${r},${g},${bl},0)`);
       ctx.fillStyle = grad; ctx.fillRect(0, 0, cv.width, top + f);
@@ -174,7 +177,9 @@ export function initFilm() {
   }
   function size() {
     const r = cv.getBoundingClientRect(), d = Math.min(devicePixelRatio || 1, 2);
-    cv.width = Math.round(r.width * d); cv.height = Math.round(r.height * d);
+    const w = Math.round(r.width * d), h = Math.round(r.height * d);
+    if (cv.width === w && cv.height === h) return; // a phone's address bar sliding away must not wipe the picture
+    cv.width = w; cv.height = h;
     dropHi(); dirty = true;
   }
   addEventListener('resize', size); size();
@@ -184,13 +189,13 @@ export function initFilm() {
   gsap.ticker.add((_t, dt) => {
     let goal = clamp(state.p, 0, 1) * (N - 1); // the film itself is evenly paced, so scroll maps straight onto it
     still = state.p === lastP ? still + dt : 0; lastP = state.p;
-    if (still > 90) goal = Math.min(N - 2, Math.round(goal / 2) * 2); // 4K stills exist for every second picture
+    if (still > 90) goal = Math.min(N - STEP, Math.round(goal / STEP) * STEP);
     const was = cur;
     if (goal !== cur) {
       way = goal > cur ? 1 : -1;
       cur += (goal - cur) * (1 - Math.exp(-dt / 70));
       if (Math.abs(goal - cur) < 0.004) cur = goal;
-      speed = Math.abs(cur - was);
+      speed = Math.abs(cur - was) * 16.7 / Math.max(dt, 1); // pictures per 1/60 s, the same on 60 and 120 Hz screens
       if (Math.round(cur) !== Math.round(was)) wake();
       dirty = true;
     }
