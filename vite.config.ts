@@ -9,8 +9,6 @@ const base = (process.env.BASE_PATH || '').replace(/\/$/, '') + '/';
 export default defineConfig({
   base,
   appType: 'mpa',
-  // Frame counts of public/film/v2: [desktop, phone].
-  define: { __FRAMES__: '[169,113]' },
   build: { rolldownOptions: { input } },
   plugins: [{
     name: 'base-links',
