@@ -1,5 +1,5 @@
 import gsap from 'gsap';
-import { FRAMES as N, GROUP, DESKTOP, PHONE } from './film-data';
+import { FRAMES as N, GROUP, OPENING, DESKTOP, PHONE } from './film-data';
 
 // Colour of the plain wall at the top of every eighth opening picture (big screens, phones), so nothing is read back while scrolling.
 const WALL_D = [[154,161,162],[155,161,162],[154,161,162],[154,160,161],[154,160,161],[154,160,161],[153,159,160],[151,157,158],[151,157,158],[152,158,159],[151,156,158],[147,152,154],[141,147,148],[134,140,141],[125,130,132],[116,121,123],[107,112,114],[98,104,106],[91,97,99],[86,94,96],[82,91,93]];
@@ -18,16 +18,20 @@ export function initFilm() {
   const saver = !!(navigator as { connection?: { saveData?: boolean } }).connection?.saveData;
   const name = (i: number) => String(i).padStart(3, '0') + '.webp';
   const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
-  const state = { p: 0, zoom: 1, lift: narrow ? 1 : 0 };
+  const PEEK = 72 / (N - 1); // on arrival the door opens by itself this far, enough to see the light
+  const state = { p: 0, peek: 0, zoom: 1, lift: narrow ? 1 : 0 };
 
-  /* ---- pictures: one compact video file, read frame by frame. Key pictures arrive first, so any point is reachable early. ---- */
+  /* ---- pictures: one compact video file, read frame by frame. The opening arrives first, so the door can move at once, then key pictures, so any point is reachable early. ---- */
   const ready = new Map<number, ImageBitmap>();
   const KEYS = Math.ceil(N / GROUP), REACH = small ? 1 : 2; // groups kept either side of the camera
   let cur = 0, way = 1, speed = 0, dirty = true;
   const data: (Uint8Array | undefined)[] = new Array(N);
   const layout: number[] = [];
-  for (const s of [16, 8, 4, 2, 1]) for (let k = 0; k < KEYS; k += s) if (!layout.includes(k * GROUP)) layout.push(k * GROUP);
-  for (let i = 0; i < N; i++) if (i % GROUP) layout.push(i);
+  const seen = new Set<number>(), lay = (i: number) => { if (!seen.has(i)) { seen.add(i); layout.push(i); } };
+  for (let k = 0; k < KEYS; k += 16) lay(k * GROUP);
+  for (let i = 0; i < OPENING; i++) lay(i);
+  for (const s of [8, 4, 2, 1]) for (let k = 0; k < KEYS; k += s) lay(k * GROUP);
+  for (let i = 0; i < N; i++) lay(i);
 
   let decoder: VideoDecoder | undefined, working = false, failed = false, gap = 1;
   const group = (i: number) => Math.floor(i / GROUP);
@@ -102,7 +106,7 @@ export function initFilm() {
       if (!(await VideoDecoder.isConfigSupported(config)).supported) return fallback();
       decoder = new VideoDecoder({ output: f => { const i = Math.round(f.timestamp / 1000); if (i % gap || ready.has(i)) f.close(); else making.push(keep(i, f, () => f.close())); }, error: fallback });
       decoder.configure(config);
-      const res = await fetch(`${dir}${small ? 'm' : 'd'}.bin`); if (!res.ok || !res.body) return fallback();
+      const res = await fetch(`${dir}film-${small ? 'm' : 'd'}.bin`); if (!res.ok || !res.body) return fallback();
       const reader = res.body.getReader();
       let at = 0, buf = new Uint8Array(film.sizes[layout[0]]), fill = 0;
       for (;;) {
@@ -180,8 +184,8 @@ export function initFilm() {
     }
   }
   function size() {
-    const r = cv.getBoundingClientRect(), d = Math.min(devicePixelRatio || 1, 2);
-    const w = Math.round(r.width * d), h = Math.round(r.height * d);
+    const d = Math.min(devicePixelRatio || 1, 2); // layout size, so the arrival zoom does not count
+    const w = Math.round(cv.offsetWidth * d), h = Math.round(cv.offsetHeight * d);
     if (cv.width === w && cv.height === h) return; // a phone's address bar sliding away must not wipe the picture
     cv.width = w; cv.height = h;
     dropHi(); dirty = true;
@@ -189,10 +193,13 @@ export function initFilm() {
   addEventListener('resize', size); size();
 
   /* ---- one loop: follow the scroll, then settle on a whole picture and sharpen it ---- */
-  let lastP = -1, still = 0, look = '';
+  let peeked = false, lastP = -1, still = 0, look = '';
   gsap.ticker.add((_t, dt) => {
-    let goal = clamp(state.p, 0, 1) * (N - 1); // the film itself is evenly paced, so scroll maps straight onto it
-    still = state.p === lastP ? still + dt : 0; lastP = state.p;
+    // The film is evenly paced, so scroll maps straight onto it. The opening peek melts away as the scroll takes over.
+    const p = clamp(state.p, 0, 1), at = p + state.peek * (1 - p) ** 2;
+    if (!peeked && (failed ? files[78] && files[66] && ready.size : data[OPENING - 1] && ready.has(8))) { peeked = true; root.classList.add('ajar'); gsap.to(state, { peek: PEEK, duration: 2.6, delay: 0.25, ease: 'sine.inOut' }); }
+    let goal = at * (N - 1);
+    still = at === lastP ? still + dt : 0; lastP = at;
     if (still > 90) goal = Math.min(N - STEP, Math.round(goal / STEP) * STEP);
     const was = cur;
     if (goal !== cur) {

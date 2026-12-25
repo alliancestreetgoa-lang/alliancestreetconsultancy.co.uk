@@ -1,5 +1,6 @@
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
+import { SplitText } from 'gsap/SplitText';
 import { ukKeep, uaeKeep } from './calc';
 import { map } from './map-data';
 import { tall } from './film';
@@ -136,6 +137,68 @@ export function initRouteReveal() {
     .fromTo('.route__pins circle', { attr: { r: 0 }, opacity: 0 }, { attr: { r: 8 }, opacity: 1, duration: 2, stagger: 0.8, ease: 'back.out(2)' }, 3)
     .fromTo('.route__plane', { opacity: 0 }, { opacity: 1, duration: 2 }, 3)
     .fromTo('.stops', { y: 110, autoAlpha: 0 }, { y: 0, autoAlpha: 1, duration: 3.5 }, 6.5);
+}
+
+/* Every section arrives with the scroll: headings rise line by line, then what belongs to them follows. Each plays once.
+   Things are only see-through while they wait, never removed, so screen readers and search engines always have them. */
+export function initReveals() {
+  gsap.registerPlugin(SplitText);
+  const all = (s: string) => gsap.utils.toArray<HTMLElement>(s);
+  const enter = (trigger: Element, play: () => void, start = 'top 86%') => ScrollTrigger.create({ trigger, start, once: true, onEnter: play });
+
+  // Headings. The lines are found at the moment of play and put back afterwards, so a resized window wraps as normal.
+  all('main .mid, .follows__head .big').forEach(h => {
+    gsap.set(h, { opacity: 0 });
+    enter(h, () => {
+      const split = SplitText.create(h, { type: 'lines', mask: 'lines', linesClass: 'ln' });
+      gsap.set(h, { opacity: 1 });
+      gsap.from(split.lines, { yPercent: 115, duration: 1, stagger: 0.12, ease: 'power4.out', onComplete: () => split.revert() });
+    }, 'top 90%');
+  });
+
+  // Blocks that rise softly, one after the other within their group.
+  const rise = (items: string, each = 0.1, y = 48) => {
+    const groups = new Map<Element, HTMLElement[]>();
+    all(items).forEach(e => groups.set(e.parentElement!, [...(groups.get(e.parentElement!) ?? []), e]));
+    groups.forEach((list, parent) => {
+      gsap.set(list, { opacity: 0, y });
+      enter(parent, () => gsap.to(list, { opacity: 1, y: 0, duration: 0.9, stagger: each, ease: 'power3.out', clearProps: 'transform,opacity' }));
+    });
+  };
+  rise('.short__in>div>p');
+  rise('.quotes blockquote', 0.14);
+  rise('.facts>div', 0.15);
+  rise('.faq details', 0.06, 32);
+  rise('.cards>*', 0.1);
+  rise('.foot__in>*', 0.08, 32);
+  // These stand far apart, so each waits for its own turn.
+  all('.pound .big, .row>div, .calc__in, .calc__out, .calc .note, .structures .after, .more .sources, .more .note, .card--knock').forEach(e => {
+    gsap.set(e, { opacity: 0, y: 48 });
+    enter(e, () => gsap.to(e, { opacity: 1, y: 0, duration: 0.9, ease: 'power3.out', clearProps: 'transform,opacity' }), 'top 94%');
+  });
+  // The two bars of the calculator fill up, the UK one first.
+  gsap.set('.bar', { opacity: 0 }); gsap.set('.bar i', { scaleX: 0, transformOrigin: '0 50%' });
+  enter($('.bars'), () => { gsap.to('.bar', { opacity: 1, duration: 0.5, stagger: 0.25 }); gsap.to('.bar i', { scaleX: 1, duration: 1.5, stagger: 0.25, ease: 'power3.inOut' }); });
+
+  // £100: the coins appear row by row as the section comes up.
+  gsap.timeline({ defaults: { ease: 'power2.out' }, scrollTrigger: { trigger: '.pound', start: 'top 70%', end: 'top 5%', scrub: 0.6 } })
+    .fromTo('.beats', { opacity: 0, y: 50 }, { opacity: 1, y: 0, duration: 3 }, 1)
+    .fromTo('.coin', { scale: 0 }, { scale: 1, duration: 1.2, stagger: { amount: 5 } }, 0)
+    .fromTo('.coins__sum, .pound__note', { opacity: 0 }, { opacity: 1, duration: 2 }, 4);
+  // UK rules: the luggage tags drop onto the rail.
+  gsap.timeline({ defaults: { ease: 'power2.out' }, scrollTrigger: { trigger: '.follows', start: 'top 70%', end: 'top top', scrub: 0.6 } })
+    .fromTo('.follows__head .lead', { opacity: 0, y: 50 }, { opacity: 1, y: 0, duration: 4 }, 2)
+    .fromTo('.tag', { y: () => -0.5 * innerHeight, opacity: 0 }, { y: 0, opacity: 1, duration: 6, stagger: 0.6 }, 1);
+}
+
+/* The three figures count up from zero, one after the other, the first time they come into view. The page itself holds the real numbers. */
+export function initFacts() {
+  gsap.utils.toArray<HTMLElement>('.facts dd').forEach((el, i) => {
+    const end = parseInt(el.textContent!, 10), n = { v: 0 };
+    const show = () => { el.textContent = Math.round(n.v) + '+'; };
+    show();
+    gsap.to(n, { v: end, duration: 1.8, delay: i * 0.15, ease: 'power3.out', onUpdate: show, scrollTrigger: { trigger: '.facts', start: 'top 82%', once: true } });
+  });
 }
 
 export function initKnock() {
