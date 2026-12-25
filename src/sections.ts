@@ -8,7 +8,7 @@ const gbp = (n: number) => '£' + Math.round(n).toLocaleString('en-GB');
 
 /* £100 as a hundred coins: tax drops out and leaves the holes behind. */
 export function initCoins(calm: boolean) {
-  const grid = $('.coins__grid'), sum = $<HTMLOutputElement>('.coins__sum output');
+  const grid = $('.coins__grid'), sum = $<HTMLOutputElement>('.coins__sum output'), label = $('.coins__sum span');
   grid.innerHTML = Array.from({ length: 100 }, () => '<div class="coin"><i></i></div>').join('');
   const c = gsap.utils.toArray<HTMLElement>('.coin i');
   const RED = '#c6102e', DARK = '#8b0b20', GREEN = '#0b8a4a', INK = '#0a0a0a';
@@ -18,7 +18,7 @@ export function initCoins(calm: boolean) {
   }
   const beats = gsap.utils.toArray<HTMLElement>('.beats li'), v = { n: 100 };
   const show = () => (sum.textContent = Number.isInteger(+v.n.toFixed(2)) ? '£' + v.n.toFixed(0) : '£' + v.n.toFixed(2));
-  const tl = gsap.timeline({ defaults: { ease: 'none' }, scrollTrigger: { trigger: '.pound', start: 'top top', end: 'bottom bottom', scrub: true }, onUpdate: show });
+  const tl = gsap.timeline({ defaults: { ease: 'none' }, scrollTrigger: { trigger: '.pound', start: 'top top', end: 'bottom bottom', scrub: true }, onUpdate: () => { show(); label.textContent = tl.time() >= 72 ? 'You keep at least' : 'You keep'; } });
   const swap = (a: number, at: number) => tl.to(beats[a], { autoAlpha: 0, y: -24, duration: 3 }, at).fromTo(beats[a + 1], { autoAlpha: 0, y: 24 }, { autoAlpha: 1, y: 0, duration: 3 }, at + 3);
   const fall = (from: number, to: number, col: string, at: number) => {
     const set = c.slice(from, to);

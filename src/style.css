@@ -241,8 +241,9 @@ details p{padding:0 44px 24px 0;color:#3d3d3d;max-width:68ch}
   .film__poster{top:auto;bottom:0;height:73%;object-position:50% 100%;-webkit-mask-image:linear-gradient(transparent,#000 7%);mask-image:linear-gradient(transparent,#000 7%)}
   .slip{width:220px;margin-left:-110px}.slip strong{font-size:36px}
   .pound__stage{padding-bottom:18px}
-  .coins__grid{width:min(calc(100vw - 40px),38svh)}
-  .pound__note{font-size:13px;line-height:1.4}
+  .coins__grid{width:min(calc(100vw - 40px),36svh)}
+  .pound__stage{padding-top:72px;gap:14px}.pound .big br{display:none}.pound .big{font-size:min(10vw,42px)}
+  .pound__note{font-size:12.5px;line-height:1.35}
   .route .big{align-self:flex-start;text-align:left}
   .knock{background:#b2b4b5}
   .knock>img{top:auto;bottom:0;height:77%;object-position:50% 100%;-webkit-mask-image:linear-gradient(transparent,#000 9%);mask-image:linear-gradient(transparent,#000 9%)}
